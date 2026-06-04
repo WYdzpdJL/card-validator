@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡密验证系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .container { max-width: 500px; width: 100%; }
+        .card { background: white; border-radius: 20px; padding: 40px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; font-size: 14px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { flex: 1; padding: 15px; font-size: 16px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace; }
+        input:focus { outline: none; border-color: #667eea; }
+        button { padding: 15px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        button:hover { transform: translateY(-2px); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .result { margin-top: 20px; padding: 15px; border-radius: 10px; text-align: center; font-weight: bold; display: none; }
+        .result.success { display: block; background: #d4edda; color: #155724; }
+        .result.error { display: block; background: #f8d7da; color: #721c24; }
+        .info-box { margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px; }
+        .info-box h3 { margin-bottom: 10px; font-size: 16px; }
+        .info-box li { padding: 5px 0; color: #666; }
+        .admin-link { text-align: center; margin-top: 20px; }
+        .admin-link a { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 14px; }
+        @media (max-width: 600px) { .card { padding: 30px 20px; } .input-group { flex-direction: column; } button { width: 100%; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>🎫 卡密验证系统</h1>
+            <div class="subtitle">请输入您的卡密兑换权益</div>
+            <div class="input-group">
+                <input type="text" id="cardKey" placeholder="例如: ABCD-1234-EFGH-5678" autocomplete="off">
+                <button id="verifyBtn">验证卡密</button>
+            </div>
+            <div id="result" class="result"></div>
+            <div class="info-box">
+                <h3>📌 卡密类型说明：</h3>
+                <ul><li>日卡：24小时有效</li><li>周卡：7天有效</li><li>月卡：30天有效</li></ul>
+            </div>
+        </div>
+        <div class="admin-link"><a href="admin.html">🔐 管理后台</a></div>
+    </div>
+    <script>
+        const API_BASE = '/.netlify/functions';
+        const cardKeyInput = document.getElementById('cardKey');
+        const verifyBtn = document.getElementById('verifyBtn');
+        const resultDiv = document.getElementById('result');
+        async function verifyCard(cardKey) {
+            try {
+                const response = await fetch(`${API_BASE}/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cardKey: cardKey.toUpperCase() })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    showResult(`✅ ${data.message}`, 'success');
+                    if (data.expiryDate) setTimeout(() => showResult(`📅 有效期至：${data.expiryDate}`, 'success'), 1500);
+                } else { showResult(`❌ ${data.message}`, 'error'); }
+            } catch (error) { showResult('❌ 网络错误，请稍后重试', 'error'); }
+        }
+        function showResult(message, type) {
+            resultDiv.textContent = message;
+            resultDiv.className = `result ${type}`;
+            if (type === 'success') setTimeout(() => { resultDiv.style.display = 'none'; resultDiv.className = 'result'; }, 8000);
+        }
+        verifyBtn.addEventListener('click', async () => {
+            const cardKey = cardKeyInput.value.trim();
+            if (!cardKey) { showResult('⚠️ 请输入卡密', 'error'); return; }
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = '验证中...';
+            await verifyCard(cardKey);
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = '验证卡密';
+            cardKeyInput.value = '';
+        });
+        cardKeyInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') verifyBtn.click(); });
+        cardKeyInput.addEventListener('input', function() { this.value = this.value.toUpperCase(); });
+    </script>
+</body>
+</html>
